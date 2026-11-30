@@ -45,6 +45,9 @@ export async function verifyInlineEditing(browser, base) {
       .first()
       .getByRole("button", { name: "保存早餐", exact: true })
       .click();
+    await expect(
+      page.locator(".inline-meal").first().locator(".inline-status"),
+    ).toContainText("已保存");
     await page.reload();
     await expect(
       page
@@ -62,6 +65,9 @@ export async function verifyInlineEditing(browser, base) {
       .first()
       .getByRole("button", { name: "保存早餐", exact: true })
       .click();
+    await expect(
+      page.locator(".inline-meal").first().locator(".inline-status"),
+    ).toContainText("已保存");
     const body = page.locator(".inline-body");
     await body.getByLabel("身高（厘米）：", { exact: true }).fill("170");
     await body.getByLabel("体重（公斤）：", { exact: true }).fill("65.5");
@@ -202,6 +208,9 @@ export async function verifyInlineEditing(browser, base) {
         .first()
         .getByRole("button", { name: "保存早餐", exact: true })
         .click();
+      await expect(
+        page.locator(".inline-meal").first().locator(".inline-status"),
+      ).toContainText("已保存");
     }
     console.log(
       "Inline editing passed: visible fields, one-time profile before breakfast, daily edits, persistence, draft retention, cross-tab conflicts, 6 viewports.",
