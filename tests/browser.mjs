@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { verifyMealFeatures } from "./features-browser.mjs";
 let base = process.env.TEST_URL;
 const server = base
   ? null
@@ -142,7 +143,7 @@ try {
   await expect(
     page.getByRole("button", { name: "编辑早餐：燕麦、牛奶与水果" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "日历回看" }).click();
+  await page.getByRole("link", { name: "日历回看", exact: true }).click();
   await page
     .getByRole("button", {
       name: new RegExp(
@@ -227,7 +228,7 @@ try {
     ).toBeInViewport();
     await page.getByRole("button", { name: "关闭记录窗口" }).click();
     await page.getByRole("button", { name: "放弃修改", exact: true }).click();
-    await page.getByRole("link", { name: "日历回看" }).click();
+    await page.getByRole("link", { name: "日历回看", exact: true }).click();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -286,7 +287,7 @@ try {
   await expect(freshPage.locator("#backup-status")).toContainText(
     "已导入 3 条",
   );
-  await freshPage.getByRole("link", { name: "日历回看" }).click();
+  await freshPage.getByRole("link", { name: "日历回看", exact: true }).click();
   await expect(freshPage.locator(".detail-entry")).toHaveCount(3);
   await fresh.close();
   const denied = await browser.newContext();
@@ -317,6 +318,7 @@ try {
     deniedPage.getByRole("heading", { name: "今日三餐", exact: true }),
   ).toBeVisible();
   await denied.close();
+  await verifyMealFeatures(browser, base);
   assert.deepEqual(errors, []);
   console.log(
     "Browser checks passed: text/photo CRUD, validation, persistence, backup merge/reject/new device restore, conflict, storage denied/quota retry, broken photo recovery, keyboard, 6 viewports, reduced motion, offline.",

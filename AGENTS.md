@@ -114,3 +114,10 @@
 - 品牌源 public/assets/logo.svg，PNG 应用图标与 manifest 相对引用，保留源码并验证 favicon/apple-touch-icon。视觉与 CSS 动效按 DESIGN.md；只在复杂编排引入 GSAP 并使用对应技能。
 - UI 必用 ui-ux-pro-max + Frontend Design + Premium，代码任务使用 Ponytail full；DESIGN.md 与 UX-CONTRACT.md 是设计与交互权威，不建立重复文档。
 - 新建先用 app-island/scripts/register-project.mjs 登记 pending/url=null，发布线上核验后改为 published/实际地址，复制 logo；应用岛 main 提交推送并验证部署。重命名、图标或网址变更同样同步。
+
+## 10. 饮食分项与身高体重（1.1）
+
+- `domain.js`定义四项参考文字与字段校验；`app.js`共享nutrientList/mealCard、openEditor/openBodyEditor及原生dialog交互。
+- IndexedDB版本2无损新增body仓库（date主键），保留entries/training；备份版本2须包含bodyRecords，并继续导入版本1。不允许升级时清空、重建或上传个人日记。
+- 图片只作用户需求参考，不提交截图或截图中的账号信息。参考文字不自动生成每日打卡。身高cm、体重kg按日期记录，字段为空即未记录；不新增未经要求的BMI或健康评估。
+- 新流程测试在tests/features-browser.mjs，由npm run test:browser一同调用；须覆盖分项保存、身高体重CRUD/冲突/失败恢复、旧数据库无损升级、新旧备份兼容和多端离线。

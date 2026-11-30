@@ -1,6 +1,10 @@
 import {
   MEALS,
   FEELINGS,
+  NUTRIENTS,
+  MEAL_TEMPLATES,
+  validDate,
+  validateBodyRecord,
   localDay,
   shiftDay,
   weekDays,
@@ -65,6 +69,7 @@ function dateLabel(day) {
 const state = {
   entries: [],
   trainingDays: [],
+  bodyRecords: [],
   date: localDay(),
   month: localDay().slice(0, 7),
   ready: false,
@@ -113,18 +118,159 @@ function sortedEntries(date, meal) {
     .filter((e) => e.date === date && (!meal || e.meal === meal))
     .sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
 }
+function nutrientList(values, empty = false) {
+  if (!values) return "";
+  return (
+    '<dl class="nutrient-list">' +
+    Object.entries(NUTRIENTS)
+      .filter(([key]) => empty || values[key]?.trim())
+      .map(
+        ([key, label]) =>
+          "<div><dt>" +
+          label +
+          "</dt><dd>" +
+          esc(values[key] || "未填写") +
+          "</dd></div>",
+      )
+      .join("") +
+    "</dl>"
+  );
+}
+function entrySummary(entry) {
+  return (
+    entry.note ||
+    Object.values(entry.nutrients || {})
+      .filter(Boolean)
+      .join("，") ||
+    "照片记录"
+  );
+}
 function entryRow(e) {
-  return `<button class="entry-row" data-edit="${e.id}" aria-label="编辑${MEALS[e.meal]}：${esc(e.note || "照片记录")}"><span>${esc(e.note || "照片记录")}</span><time>${e.time}</time></button>`;
+  return (
+    '<button class="entry-row" data-edit="' +
+    e.id +
+    '" aria-label="编辑' +
+    MEALS[e.meal] +
+    "：" +
+    esc(entrySummary(e)) +
+    '"><span>' +
+    esc(entrySummary(e)) +
+    "</span><time>" +
+    e.time +
+    "</time></button>"
+  );
 }
 function mealCard(meal) {
   const items = sortedEntries(state.date, meal),
-    photo = items.find((e) => e.photo)?.photo;
-  const hints = {
-    breakfast: "开启元气满满的一天",
-    lunch: "忙碌中，也要好好吃饭",
-    dinner: "用一餐美好，结束今天",
-  };
-  return `<article class="meal-card panel">${photo ? `<img class="meal-photo" src="${photo}" alt="${MEALS[meal]}的饮食照片">` : mealArt(meal)}<div class="meal-body"><div class="meal-title"><h3>${MEALS[meal]}</h3><span class="meal-tag ${items.length ? "done" : ""}">${items.length ? "已打卡" : "待记录"}</span></div>${items.length ? items.map(entryRow).join("") : `<p>${hints[meal]}</p>`}<button class="meal-add" data-add="${meal}">${icon("plus")}${items.length ? "再记一份" : `记录${MEALS[meal]}`}</button></div></article>`;
+    day = new Date(state.date + "T12:00:00"),
+    title = day.getMonth() + 1 + "月" + day.getDate() + "日";
+  const entries = items
+    .map(
+      (e) =>
+        '<div class="journal-entry"><button class="entry-row" data-edit="' +
+        e.id +
+        '" aria-label="编辑' +
+        MEALS[e.meal] +
+        "：" +
+        esc(entrySummary(e)) +
+        '"><span>' +
+        esc(e.note || "查看 / 编辑这一餐") +
+        "</span><time>" +
+        e.time +
+        "</time></button>" +
+        nutrientList(e.nutrients) +
+        (e.photo
+          ? '<img class="meal-photo" src="' +
+            e.photo +
+            '" alt="' +
+            MEALS[meal] +
+            '的饮食照片">'
+          : "") +
+        "</div>",
+    )
+    .join("");
+  return (
+    '<article class="meal-card journal-card panel"><div class="meal-body"><p class="card-date">' +
+    title +
+    '</p><div class="meal-title"><h3>' +
+    MEALS[meal] +
+    '</h3><span class="meal-tag ' +
+    (items.length ? "done" : "") +
+    '">' +
+    (items.length ? "已打卡" : "待记录") +
+    "</span></div>" +
+    (items.length
+      ? entries
+      : '<div class="reference-preview"><p class="reference-label">参考文字 · 保存后才算打卡</p>' +
+        nutrientList(MEAL_TEMPLATES[meal], true) +
+        mealArt(meal) +
+        "</div>") +
+    '<button class="meal-add" data-add="' +
+    meal +
+    '">' +
+    icon("plus") +
+    (items.length ? "再记一份" : "记录" + MEALS[meal]) +
+    "</button></div></article>"
+  );
+}
+function latestHeight(date) {
+  return state.bodyRecords
+    .filter((row) => row.date <= date && row.height !== null)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+function bodyPanel() {
+  const row = state.bodyRecords.find((item) => item.date === state.date),
+    height = latestHeight(state.date);
+  return (
+    '<section class="panel body-panel" aria-label="选定日期身高体重"><div><p class="eyebrow">' +
+    dateLabel(state.date) +
+    '</p><h2>身高与体重</h2></div><div class="body-values"><div><small>' +
+    (row?.height != null ? "本次身高" : "最近身高") +
+    "</small><strong>" +
+    (height ? height.height + "<span> cm</span>" : "未填写") +
+    "</strong>" +
+    (height && height.date !== state.date
+      ? "<small>" + height.date + "</small>"
+      : "") +
+    "</div><div><small>当日体重</small><strong>" +
+    (row?.weight != null ? row.weight + "<span> kg</span>" : "未记录") +
+    "</strong></div></div>" +
+    button(row ? "编辑身高体重" : "记录身高体重", "body", "outline", "plus") +
+    "</section>"
+  );
+}
+function bodyHistory() {
+  const rows = [...state.bodyRecords]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 10);
+  return (
+    '<section class="panel settings-card body-history"><h2>' +
+    icon("note") +
+    "身高体重记录</h2><p>按日期保存在本机，支持修改和删除。更多日期可在日历回看。</p>" +
+    (rows.length
+      ? '<div class="body-history-list">' +
+        rows
+          .map(
+            (row) =>
+              '<button class="body-history-row" data-body-date="' +
+              row.date +
+              '"><span>' +
+              dateLabel(row.date) +
+              "</span><strong>" +
+              (row.height !== null ? row.height + " cm" : "身高未填") +
+              " · " +
+              (row.weight !== null ? row.weight + " kg" : "体重未填") +
+              "</strong>" +
+              icon("right") +
+              "</button>",
+          )
+          .join("") +
+        "</div>"
+      : "<p>还没有记录，从今天开始留下一次测量。</p>") +
+    '<div class="inline-actions">' +
+    button("记录身高体重", "body", "outline", "plus") +
+    '<a class="button ghost" href="#calendar">到日历回看</a></div></section>'
+  );
 }
 function review() {
   const stats = habitStats(state.entries),
@@ -155,12 +301,12 @@ function renderToday() {
     )
     .join(
       "",
-    )}<button class="icon-button" data-action="week-next" aria-label="下一周" ${weekDays(state.date)[6] >= localDay() ? "disabled" : ""}>${icon("right")}</button></section><section class="panel progress-panel">${ring(count)}<div class="progress-copy"><h2>${count === 3 ? "三餐齐了，今天也很棒。" : count === 0 ? "从一餐开始，给生活一点仪式感。" : "好习惯，就藏在一餐一饭里。"}</h2><p>${count === 3 ? "好好吃饭的小事，值得一个小小的庆祝。" : `这一天已记录 ${count} 餐 · ${3 - count} 餐等待你的美味记忆`}</p></div></section><div class="section-heading"><h2>${isToday ? "今日三餐" : "这一天的三餐"}</h2><span>照片或文字，都可以</span></div><div class="meal-grid">${["breakfast", "lunch", "dinner"].map(mealCard).join("")}</div><section class="panel snack-panel"><div class="snack-label">${icon("snack")}<div><h3>还有一点小美好</h3><p>水果、咖啡，或一份小点心</p></div></div><button class="button ghost" data-add="snack">${icon("plus")}记个加餐</button></section>${snacks.length ? `<section class="panel snack-entries" aria-label="加餐记录">${snacks.map(entryRow).join("")}</section>` : ""}<p class="day-note">${icon("shield")}你的饮食日记只保存在当前浏览器，记得定期备份。</p></div>${review()}</div>`;
+    )}<button class="icon-button" data-action="week-next" aria-label="下一周" ${weekDays(state.date)[6] >= localDay() ? "disabled" : ""}>${icon("right")}</button></section>${bodyPanel()}<section class="panel progress-panel">${ring(count)}<div class="progress-copy"><h2>${count === 3 ? "三餐齐了，今天也很棒。" : count === 0 ? "从一餐开始，给生活一点仪式感。" : "好习惯，就藏在一餐一饭里。"}</h2><p>${count === 3 ? "好好吃饭的小事，值得一个小小的庆祝。" : `这一天已记录 ${count} 餐 · ${3 - count} 餐等待你的美味记忆`}</p></div></section><div class="section-heading"><h2>${isToday ? "今日三餐" : "这一天的三餐"}</h2><span>照片或文字，都可以</span></div><div class="meal-grid">${["breakfast", "lunch", "dinner"].map(mealCard).join("")}</div><section class="panel snack-panel"><div class="snack-label">${icon("snack")}<div><h3>还有一点小美好</h3><p>水果、咖啡，或一份小点心</p></div></div><button class="button ghost" data-add="snack">${icon("plus")}记个加餐</button></section>${snacks.length ? `<section class="panel snack-entries" aria-label="加餐记录">${snacks.map(entryRow).join("")}</section>` : ""}<p class="day-note">${icon("shield")}你的饮食日记只保存在当前浏览器，记得定期备份。</p></div>${review()}</div>`;
 }
 function detailEntries() {
   const entries = sortedEntries(state.date);
   return entries.length
-    ? `<div class="panel detail-list">${entries.map((e) => `<button class="detail-entry" data-edit="${e.id}">${e.photo ? `<img src="${e.photo}" alt="${MEALS[e.meal]}照片" loading="lazy">` : `<span class="detail-thumb">${icon("note")}</span>`}<span><strong>${MEALS[e.meal]} · ${e.time}</strong><p>${esc(e.note || "一份美味的照片记忆")}</p><small>${FEELINGS[e.feeling] || "已记录"}</small></span>${icon("right")}</button>`).join("")}</div>`
+    ? `<div class="panel detail-list">${entries.map((e) => `<button class="detail-entry" data-edit="${e.id}">${e.photo ? `<img src="${e.photo}" alt="${MEALS[e.meal]}照片" loading="lazy">` : `<span class="detail-thumb">${icon("note")}</span>`}<span><strong>${MEALS[e.meal]} · ${e.time}</strong><p>${esc(entrySummary(e))}</p>${nutrientList(e.nutrients)}<small>${FEELINGS[e.feeling] || "已记录"}</small></span>${icon("right")}</button>`).join("")}</div>`
     : `<section class="panel empty-state">${icon("note")}<h3>这一天，还没有留下记录</h3><p>想起吃了什么？随时补记一餐。</p>${button("记一餐", "add", "accent", "plus")}</section>`;
 }
 function renderCalendar() {
@@ -177,11 +323,11 @@ function renderCalendar() {
     },
   ).join(
     "",
-  )}</div></section><section class="calendar-detail"><div class="section-heading"><h2>${dateLabel(state.date)}</h2><span>${daySummary(state.entries, state.date).records} 条记录</span></div>${detailEntries()}</section></div>${review()}</div>`;
+  )}</div></section>${bodyPanel()}<section class="calendar-detail"><div class="section-heading"><h2>${dateLabel(state.date)}</h2><span>${daySummary(state.entries, state.date).records} 条记录</span></div>${detailEntries()}</section></div>${review()}</div>`;
 }
 function renderSettings() {
   const stats = habitStats(state.entries);
-  return `${header("我的小小饮食手帐。", "留住美味，也留住照顾自己的每一天。", "MADE FOR YOUR EVERYDAY", false)}<section class="settings-stats"><div class="panel settings-stat"><strong>${stats.days}</strong><small>累计记录天数</small></div><div class="panel settings-stat"><strong>${stats.complete}</strong><small>三餐完整的日子</small></div><div class="panel settings-stat"><strong>${state.entries.length}</strong><small>美味记录</small></div></section><div class="settings-grid"><section class="panel settings-card"><h2>${icon("shield")}给回忆一份备份</h2><p>照片与文字只保存在当前浏览器。更换设备、清理浏览器数据或卸载浏览器前，请先导出备份。</p><div class="inline-actions">${button("导出备份", "export", "", "download")}${button("导入备份", "import", "outline", "upload")}</div><input type="file" id="backup-file" accept=".json,application/json" hidden><div id="backup-files" class="inline-actions"></div><div id="backup-status" class="status-text" role="status"></div><details><summary>备份会包含什么？</summary><p>全部饮食文字、压缩后的照片和日期。备份可能含有你的私人照片，请妥善保管。导入会合并新记录，相同编号保留本机版本，不覆盖已有内容。不会自动跨设备同步。</p></details></section><section class="panel settings-card"><h2>${icon("leaf")}放在手边，随时记录</h2><p>可以把餐记添加到主屏幕，像 App 一样打开。首次联网加载后，可离线记录，数据仍保存在本机。</p><details open><summary>怎样添加到主屏幕？</summary><ul><li>iPad / iPhone：用 Safari 打开，点分享，再选“添加到主屏幕”。</li><li>Android：在浏览器菜单中选“安装应用”或“添加到主屏幕”。</li><li>电脑：使用浏览器地址栏的安装入口（如有）。</li></ul></details><div class="offline-pill" id="offline-state">${icon("check")}<span>${offlineStatus()}</span></div></section><section class="panel settings-card"><h2>${icon("camera")}关于照片记录</h2><p>可以直接拍照，也可以从相册选择。每条记录一张照片，同一餐可以添加多条。没有照片时，写下吃了什么也可以。</p><p>支持 JPEG、PNG、WebP 等浏览器可读取的图片；照片压缩为最长边 1600 像素，不保留原图。HEIC 无法读取时，请先转成 JPEG。</p></section><section class="panel settings-card"><h2>${icon("spark")}小事，也值得认真</h2><p>连续记录按每天至少一条计算；今天还没记录时，保留截至昨天的连续天数。三餐进度只计算早餐、午餐、晚餐，加餐单独留存。</p><p>餐记不估算热量，也不评价食物好坏。认真记下一餐，就是一个好的开始。</p></section></div><p class="version-note">餐记 1.0 · 每一餐，都值得记录。</p>`;
+  return `${header("我的小小饮食手帐。", "留住美味，也留住照顾自己的每一天。", "MADE FOR YOUR EVERYDAY", false)}<section class="settings-stats"><div class="panel settings-stat"><strong>${stats.days}</strong><small>累计记录天数</small></div><div class="panel settings-stat"><strong>${stats.complete}</strong><small>三餐完整的日子</small></div><div class="panel settings-stat"><strong>${state.entries.length}</strong><small>美味记录</small></div></section><div class="settings-grid">${bodyHistory()}<section class="panel settings-card"><h2>${icon("shield")}给回忆一份备份</h2><p>照片与文字只保存在当前浏览器。更换设备、清理浏览器数据或卸载浏览器前，请先导出备份。</p><div class="inline-actions">${button("导出备份", "export", "", "download")}${button("导入备份", "import", "outline", "upload")}</div><input type="file" id="backup-file" accept=".json,application/json" hidden><div id="backup-files" class="inline-actions"></div><div id="backup-status" class="status-text" role="status"></div><details><summary>备份会包含什么？</summary><p>全部饮食分项文字、压缩后的照片、日期，以及身高体重记录。备份可能含有你的私人照片，请妥善保管。导入会合并新记录，相同编号保留本机版本，不覆盖已有内容。不会自动跨设备同步。</p></details></section><section class="panel settings-card"><h2>${icon("leaf")}放在手边，随时记录</h2><p>可以把餐记添加到主屏幕，像 App 一样打开。首次联网加载后，可离线记录，数据仍保存在本机。</p><details open><summary>怎样添加到主屏幕？</summary><ul><li>iPad / iPhone：用 Safari 打开，点分享，再选“添加到主屏幕”。</li><li>Android：在浏览器菜单中选“安装应用”或“添加到主屏幕”。</li><li>电脑：使用浏览器地址栏的安装入口（如有）。</li></ul></details><div class="offline-pill" id="offline-state">${icon("check")}<span>${offlineStatus()}</span></div></section><section class="panel settings-card"><h2>${icon("camera")}关于照片记录</h2><p>可以直接拍照，也可以从相册选择。每条记录一张照片，同一餐可以添加多条。没有照片时，写下吃了什么也可以。</p><p>支持 JPEG、PNG、WebP 等浏览器可读取的图片；照片压缩为最长边 1600 像素，不保留原图。HEIC 无法读取时，请先转成 JPEG。</p></section><section class="panel settings-card"><h2>${icon("spark")}小事，也值得认真</h2><p>连续记录按每天至少一条计算；今天还没记录时，保留截至昨天的连续天数。三餐进度只计算早餐、午餐、晚餐，加餐单独留存。</p><p>餐记不估算热量，也不评价食物好坏。认真记下一餐，就是一个好的开始。</p></section></div><p class="version-note">餐记 1.1 · 每一餐，都值得记录。</p>`;
 }
 let backupUrls = [];
 let cacheReady = false;
@@ -226,6 +372,7 @@ async function load() {
     if (sequence !== loadSequence) return;
     state.entries = data.entries;
     state.trainingDays = data.trainingDays;
+    state.bodyRecords = data.bodyRecords;
     state.ready = true;
     state.error = "";
     render();
@@ -271,11 +418,126 @@ function defaultMeal() {
         ? "dinner"
         : "snack";
 }
+function nutrientFields(values = {}, meal) {
+  return `<section class="meal-fields" aria-label="饮食分项文字"><div class="template-heading"><h3>这一餐，分项记</h3><button id="apply-template" type="button" class="button outline" data-editor="template" ${MEAL_TEMPLATES[meal] ? "" : "hidden"}>套用${MEALS[meal]}参考文字</button></div><p class="form-hint">参考文字来自你提供的三餐图；按实际吃的内容修改，不会自动打卡。</p><div class="nutrient-fields">${Object.entries(
+    NUTRIENTS,
+  )
+    .map(
+      ([key, label]) =>
+        `<label class="field"><span>${label} <small class="muted">可选</small></span><input id="nutrient-${key}" type="text" maxlength="200" value="${esc(values[key] || "")}" placeholder="${esc(MEAL_TEMPLATES[meal]?.[key] || "填写食物与份量")}" aria-describedby="form-error"></label>`,
+    )
+    .join("")}</div></section>`;
+}
+function updateTemplateButton() {
+  const target = $("#apply-template");
+  target.hidden = !MEAL_TEMPLATES[draft.meal];
+  target.textContent = `套用${MEALS[draft.meal]}参考文字`;
+  for (const key of Object.keys(NUTRIENTS))
+    $("#nutrient-" + key).placeholder =
+      MEAL_TEMPLATES[draft.meal]?.[key] || "填写食物与份量";
+}
+async function applyMealTemplate() {
+  const template = MEAL_TEMPLATES[draft.meal];
+  if (!template) return;
+  if (
+    Object.keys(NUTRIENTS).some((key) => $("#nutrient-" + key).value.trim()) &&
+    !(await requestConfirm(
+      "替换分项文字？",
+      "当前四项文字会被参考模板替换，照片和补充备注会保留。",
+      "替换文字",
+      false,
+    ))
+  )
+    return;
+  for (const key of Object.keys(NUTRIENTS))
+    $("#nutrient-" + key).value = template[key];
+  draft.dirty = true;
+  $("#nutrient-carbs").focus();
+  notify("参考文字已填入，按实际饮食修改后保存");
+}
+function openBodyEditor(date) {
+  if (editor.open || state.busy) return;
+  returnFocus = document.activeElement;
+  const entry = state.bodyRecords.find((row) => row.date === date),
+    height = entry?.height ?? latestHeight(date)?.height ?? "";
+  draft = {
+    kind: "body",
+    entry,
+    bodyDate: date,
+    dirty: false,
+    processing: false,
+  };
+  editor.innerHTML = `<div class="dialog-head"><h2 id="editor-title">${entry ? "编辑身高体重" : "记录身高体重"}</h2><button class="icon-button" type="button" data-editor="close" aria-label="关闭记录窗口">${icon("close")}</button></div><form class="editor-form" novalidate><p class="form-hint">身高用厘米，体重用公斤。可只填一项；同一天保存一条。</p><label class="field"><span>记录日期</span><input id="body-date" type="date" value="${date}" readonly aria-describedby="body-date-help form-error"><small id="body-date-help" class="muted">如需记录其他日期，请先在今日日期条或日历选择。</small></label><div class="field-row"><label class="field"><span>身高（厘米）</span><input id="body-height" type="number" inputmode="decimal" step="any" min="30" max="260" value="${height}" placeholder="例如 168" aria-describedby="form-error"></label><label class="field"><span>体重（公斤）</span><input id="body-weight" type="number" inputmode="decimal" step="any" min="1" max="500" value="${entry?.weight ?? ""}" placeholder="例如 61.2" aria-describedby="form-error"></label></div><p class="form-hint">身高可沿用截至当天的最近填写值；体重按当天实际测量填写。记录仅保存在本机。</p><p id="form-error" class="form-error" role="alert"></p><div class="dialog-actions">${entry ? `<button class="button ghost delete-button" type="button" data-editor="delete" aria-label="删除这次身高体重">${icon("trash")}</button>` : ""}<button type="button" class="button outline" data-editor="close">取消</button><button id="save-entry" type="submit" class="button accent">${icon("check")}<span>保存记录</span></button></div></form>`;
+  editor.showModal();
+  $("#body-weight").focus({ preventScroll: true });
+}
+async function handleBodySave() {
+  const record = {
+    date: draft.bodyDate,
+    height:
+      $("#body-height").value === "" ? null : Number($("#body-height").value),
+    weight:
+      $("#body-weight").value === "" ? null : Number($("#body-weight").value),
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    validateBodyRecord(record);
+  } catch (error) {
+    formError(
+      error.message,
+      error.message.startsWith("体重") ? "#body-weight" : "#body-height",
+    );
+    return;
+  }
+  editorBusy(true);
+  try {
+    await store.saveBody(record, draft.entry?.updatedAt ?? null);
+    state.date = record.date;
+    state.month = record.date.slice(0, 7);
+    closeEditor();
+    await changed();
+    (content.querySelector('[data-action="body"]') || content).focus({
+      preventScroll: true,
+    });
+    notify("身高体重已保存");
+  } catch (error) {
+    formError(`未能保存：${error.message}。填写内容已保留，请重试。`);
+  } finally {
+    state.busy = false;
+    if (editor.open) editorBusy(false);
+  }
+}
+async function removeBody() {
+  const entry = draft.entry;
+  if (
+    !(await requestConfirm(
+      "删除这次身高体重？",
+      `${entry.date}的身高和体重将从本机删除，饮食记录不受影响。`,
+    ))
+  )
+    return;
+  editorBusy(true);
+  try {
+    await store.deleteBody(entry.date, entry.updatedAt);
+    closeEditor();
+    await changed();
+    (content.querySelector('[data-action="body"]') || content).focus({
+      preventScroll: true,
+    });
+    notify("这次身高体重已删除");
+  } catch (error) {
+    formError(`未能删除：${error.message}`);
+  } finally {
+    state.busy = false;
+    if (editor.open) editorBusy(false);
+  }
+}
 function openEditor(meal = defaultMeal(), entry = null) {
   if (editor.open || state.busy) return;
   returnFocus = document.activeElement;
   const now = new Date();
   draft = {
+    kind: "meal",
     entry,
     id: entry?.id || crypto.randomUUID(),
     meal: entry?.meal || meal,
@@ -284,7 +546,7 @@ function openEditor(meal = defaultMeal(), entry = null) {
     dirty: false,
     processing: false,
   };
-  editor.innerHTML = `<div class="dialog-head"><h2 id="editor-title">${entry ? "编辑这一餐" : "记下这一餐"}</h2><button class="icon-button" type="button" data-editor="close" aria-label="关闭记录窗口">${icon("close")}</button></div><form class="editor-form" novalidate><p class="form-hint">留一张照片，或写下吃了什么。</p><fieldset class="meal-options"><legend>这是哪一餐？</legend>${Object.entries(
+  editor.innerHTML = `<div class="dialog-head"><h2 id="editor-title">${entry ? "编辑这一餐" : "记下这一餐"}</h2><button class="icon-button" type="button" data-editor="close" aria-label="关闭记录窗口">${icon("close")}</button></div><form class="editor-form" novalidate><p class="form-hint">像参考图一样分项记录，文字与照片都可以修改。</p><fieldset class="meal-options"><legend>这是哪一餐？</legend>${Object.entries(
     MEALS,
   )
     .map(
@@ -293,7 +555,7 @@ function openEditor(meal = defaultMeal(), entry = null) {
     )
     .join(
       "",
-    )}</fieldset><div class="field-row"><label class="field"><span>日期</span><input id="entry-date" type="date" value="${entry?.date || state.date}" min="2000-01-01" max="${localDay()}" required aria-describedby="form-error"></label><label class="field"><span>时间</span><input id="entry-time" type="time" value="${entry?.time || `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`}" required aria-describedby="form-error"></label></div><div class="photo-area"><img class="photo-preview" id="photo-preview" ${draft.photo ? `src="${draft.photo}"` : "hidden"} alt="这餐的照片预览"><p>照片（可选）</p><div class="inline-actions"><button type="button" class="button outline" data-editor="camera">${icon("camera")}拍一张</button><button type="button" class="button outline" data-editor="album">${icon("image")}从相册选</button><button type="button" class="button ghost" data-editor="remove-photo" ${draft.photo ? "" : "hidden"}>移除照片</button></div><input id="camera-file" type="file" accept="image/*" capture="environment" hidden><input id="album-file" type="file" accept="image/*" hidden><p class="photo-help" id="photo-help">仅保存在本机 · 最长边压缩至 1600 像素 · 单张不超过 25MB</p></div><label class="field"><span>吃了什么？ <small class="muted">有照片时可以不填</small></span><textarea id="entry-note" rows="3" maxlength="500" placeholder="比如：一碗番茄鸡蛋面，还有喜欢的水果…" aria-describedby="form-error">${esc(entry?.note || "")}</textarea></label><fieldset class="feeling-options"><legend>吃完的感受（可选）</legend>${Object.entries(
+    )}</fieldset><div class="field-row"><label class="field"><span>日期</span><input id="entry-date" type="date" value="${entry?.date || state.date}" min="2000-01-01" max="${localDay()}" required aria-describedby="form-error"></label><label class="field"><span>时间</span><input id="entry-time" type="time" value="${entry?.time || `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`}" required aria-describedby="form-error"></label></div><div class="photo-area"><img class="photo-preview" id="photo-preview" ${draft.photo ? `src="${draft.photo}"` : "hidden"} alt="这餐的照片预览"><p>照片（可选）</p><div class="inline-actions"><button type="button" class="button outline" data-editor="camera">${icon("camera")}拍一张</button><button type="button" class="button outline" data-editor="album">${icon("image")}从相册选</button><button type="button" class="button ghost" data-editor="remove-photo" ${draft.photo ? "" : "hidden"}>移除照片</button></div><input id="camera-file" type="file" accept="image/*" capture="environment" hidden><input id="album-file" type="file" accept="image/*" hidden><p class="photo-help" id="photo-help">仅保存在本机 · 最长边压缩至 1600 像素 · 单张不超过 25MB</p></div>${nutrientFields(entry?.nutrients, draft.meal)}<label class="field"><span>补充备注 <small class="muted">可选</small></span><textarea id="entry-note" rows="3" maxlength="500" placeholder="比如：一碗番茄鸡蛋面，还有喜欢的水果…" aria-describedby="form-error">${esc(entry?.note || "")}</textarea></label><fieldset class="feeling-options"><legend>吃完的感受（可选）</legend>${Object.entries(
     FEELINGS,
   )
     .map(
@@ -358,12 +620,22 @@ function editorBusy(value) {
 async function handleSave(e) {
   e.preventDefault();
   if (e.isComposing || state.busy || !draft || draft.processing) return;
+  if (draft.kind === "body") {
+    await handleBodySave();
+    return;
+  }
   const entry = {
     id: draft.id,
     date: $("#entry-date").value,
     time: $("#entry-time").value,
     meal: draft.meal,
     note: $("#entry-note").value.trim(),
+    nutrients: Object.fromEntries(
+      Object.keys(NUTRIENTS).map((key) => [
+        key,
+        $("#nutrient-" + key).value.trim(),
+      ]),
+    ),
     feeling: draft.feeling,
     photo: draft.photo,
     updatedAt: new Date().toISOString(),
@@ -373,7 +645,7 @@ async function handleSave(e) {
   } catch (error) {
     formError(
       error.message,
-      !entry.date || entry.date > localDay()
+      !validDate(entry.date) || entry.date > localDay()
         ? "#entry-date"
         : !entry.time
           ? "#entry-time"
@@ -406,9 +678,18 @@ editor.addEventListener("keydown", (e) => {
 editor.addEventListener("click", async (e) => {
   const target = e.target.closest("button");
   if (!target || !draft || state.busy) return;
+  if (draft.kind === "body" && target.dataset.editor === "delete") {
+    await removeBody();
+    return;
+  }
+  if (target.dataset.editor === "template") {
+    await applyMealTemplate();
+    return;
+  }
   if (target.dataset.meal) {
     draft.meal = target.dataset.meal;
     draft.dirty = true;
+    updateTemplateButton();
     editor
       .querySelectorAll("[data-meal]")
       .forEach((b) => b.setAttribute("aria-pressed", String(b === target)));
@@ -564,7 +845,12 @@ async function exportData() {
   status.textContent = "正在准备备份…";
   try {
     const data = await store.readAll(),
-      parts = splitBackups(data.entries, data.trainingDays);
+      parts = splitBackups(
+        data.entries,
+        data.trainingDays,
+        undefined,
+        data.bodyRecords,
+      );
     backupUrls.forEach((url) => URL.revokeObjectURL(url));
     backupUrls = [];
     const files = $("#backup-files");
@@ -623,7 +909,7 @@ content.addEventListener("change", async (e) => {
     if (
       !(await requestConfirm(
         "合并这份备份？",
-        `备份含 ${data.entries.length} 条记录。相同编号保留本机版本，其余记录会添加到手帐。`,
+        `备份含 ${data.entries.length} 条饮食记录、${data.bodyRecords.length} 条身高体重。相同编号或日期保留本机版本，其余记录会添加到手帐。`,
         "合并导入",
         false,
       ))
@@ -637,7 +923,7 @@ content.addEventListener("change", async (e) => {
     const added = await store.importBackup(data);
     await changed();
     $("#backup-status").textContent =
-      `已导入 ${added} 条新记录，已有记录保持不变。`;
+      `已导入 ${added} 条新记录，已有记录保持不变；身高体重已按日期合并。`;
     notify(`备份已合并，新增 ${added} 条记录`);
   } catch (error) {
     if (status.isConnected)
@@ -653,6 +939,10 @@ content.addEventListener("change", async (e) => {
 content.addEventListener("click", async (e) => {
   const target = e.target.closest("button");
   if (!target || state.busy) return;
+  if (target.dataset.bodyDate) {
+    openBodyEditor(target.dataset.bodyDate);
+    return;
+  }
   if (target.dataset.add) {
     openEditor(target.dataset.add);
     return;
@@ -677,6 +967,9 @@ content.addEventListener("click", async (e) => {
       state.month = state.date.slice(0, 7);
       if (currentView() === "today") render();
       else location.hash = "today";
+      break;
+    case "body":
+      openBodyEditor(state.date);
       break;
     case "add":
       openEditor();

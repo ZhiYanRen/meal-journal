@@ -1,9 +1,9 @@
-import { validateEntry } from "./domain.js";
+import { validateEntry, validateBodyRecord } from "./domain.js";
 let db;
 export async function openStore() {
   if (db) return db;
   db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open("meal-journal", 1);
+    const request = indexedDB.open("meal-journal", 2);
     let settled = false;
     const timer = setTimeout(() => {
       settled = true;
@@ -11,8 +11,12 @@ export async function openStore() {
     }, 8000);
     request.onupgradeneeded = () => {
       const store = request.result;
-      store.createObjectStore("entries", { keyPath: "id" });
-      store.createObjectStore("training", { keyPath: "date" });
+      if (!store.objectStoreNames.contains("entries"))
+        store.createObjectStore("entries", { keyPath: "id" });
+      if (!store.objectStoreNames.contains("training"))
+        store.createObjectStore("training", { keyPath: "date" });
+      if (!store.objectStoreNames.contains("body"))
+        store.createObjectStore("body", { keyPath: "date" });
     };
     request.onsuccess = () => {
       clearTimeout(timer);
@@ -59,12 +63,14 @@ async function transaction(stores, mode, operation) {
   });
 }
 export async function readAll() {
-  return transaction(["entries", "training"], "readonly", (tx) => {
+  return transaction(["entries", "training", "body"], "readonly", (tx) => {
     const entries = tx.objectStore("entries").getAll(),
-      training = tx.objectStore("training").getAll();
+      training = tx.objectStore("training").getAll(),
+      body = tx.objectStore("body").getAll();
     return () => ({
       entries: entries.result,
       trainingDays: training.result.map((row) => row.date),
+      bodyRecords: body.result,
     });
   });
 }
@@ -108,23 +114,73 @@ export async function setTraining(date, value) {
 }
 export async function importBackup(data) {
   let added = 0;
-  await transaction(["entries", "training"], "readwrite", (tx, abort) => {
-    const store = tx.objectStore("entries");
-    for (const entry of data.entries) {
-      const request = store.get(entry.id);
-      request.onsuccess = () => {
-        try {
-          if (!request.result) {
-            store.add(entry);
-            added++;
+  await transaction(
+    ["entries", "training", "body"],
+    "readwrite",
+    (tx, abort) => {
+      const store = tx.objectStore("entries");
+      for (const entry of data.entries) {
+        const request = store.get(entry.id);
+        request.onsuccess = () => {
+          try {
+            if (!request.result) {
+              store.add(entry);
+              added++;
+            }
+          } catch (error) {
+            abort(error);
           }
-        } catch (error) {
-          abort(error);
-        }
-      };
-    }
-    for (const date of data.trainingDays)
-      tx.objectStore("training").put({ date });
-  });
+        };
+      }
+      for (const date of data.trainingDays)
+        tx.objectStore("training").put({ date });
+      for (const record of data.bodyRecords || []) {
+        const body = tx.objectStore("body"),
+          request = body.get(record.date);
+        request.onsuccess = () => {
+          try {
+            if (!request.result) body.add(record);
+          } catch (error) {
+            abort(error);
+          }
+        };
+      }
+    },
+  );
   return added;
+}
+export async function saveBody(record, previous = null) {
+  validateBodyRecord(record);
+  return transaction(["body"], "readwrite", (tx, abort) => {
+    const body = tx.objectStore("body"),
+      request = body.get(record.date);
+    request.onsuccess = () => {
+      try {
+        if ((request.result?.updatedAt ?? null) !== previous) {
+          abort(Error("这天的身高体重已在其他标签页修改，请重新打开后再保存"));
+          return;
+        }
+        body.put(record);
+      } catch (error) {
+        abort(error);
+      }
+    };
+  });
+}
+export async function deleteBody(date, previous) {
+  return transaction(["body"], "readwrite", (tx, abort) => {
+    const body = tx.objectStore("body"),
+      request = body.get(date);
+    request.onsuccess = () => {
+      try {
+        if (request.result?.updatedAt !== previous) {
+          abort(Error("这天的身高体重已发生变化，请重新打开后再删除"));
+          return;
+        }
+        body.delete(date);
+      } catch (error) {
+        abort(error);
+      }
+    };
+  });
 }

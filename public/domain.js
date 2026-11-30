@@ -5,6 +5,44 @@ export const MEALS = {
   snack: "加餐",
 };
 export const FEELINGS = { just: "刚刚好", full: "有点撑", hungry: "还没饱" };
+export const NUTRIENTS = {
+  carbs: "碳水",
+  protein: "蛋白质",
+  fiber: "膳食纤维",
+  fat: "脂肪",
+};
+export const MEAL_TEMPLATES = {
+  breakfast: {
+    carbs: "三色燕麦45克，2勺酒酿",
+    protein: "1个鸭蛋，1个鸡蛋",
+    fiber: "3条蔬菜粉",
+    fat: "蛋黄2个，椰子油",
+  },
+  lunch: {
+    carbs: "馒头130克",
+    protein: "海虾120克",
+    fiber: "蔬菜400克",
+    fat: "猪油15克左右",
+  },
+  dinner: {
+    carbs: "黄米馒头90克",
+    protein: "蟹柳75克",
+    fiber: "蔬菜400克",
+    fat: "猪油15克左右",
+  },
+};
+export function normalizeNutrients(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("饮食分项文字格式无效");
+  const result = {};
+  for (const key of Object.keys(NUTRIENTS)) {
+    const text = value[key] ?? "";
+    if (typeof text !== "string" || text.length > 200)
+      throw Error(`${NUTRIENTS[key]}请填写200字以内的文字`);
+    result[key] = text;
+  }
+  return result;
+}
 export function localDay(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -84,7 +122,14 @@ export function validateEntry(e) {
       ))
   )
     throw Error("照片格式无效，请使用 JPEG、PNG 或 WebP");
-  if (!e.photo && !e.note.trim()) throw Error("写下吃了什么，或添加一张照片");
+  const nutrients =
+    e.nutrients === undefined ? undefined : normalizeNutrients(e.nutrients);
+  if (
+    !e.photo &&
+    !e.note.trim() &&
+    !Object.values(nutrients || {}).some((text) => text.trim())
+  )
+    throw Error("写下吃了什么（也可分项填写），或添加一张照片");
   if (typeof e.updatedAt !== "string" || Number.isNaN(Date.parse(e.updatedAt)))
     throw Error("记录更新时间无效");
   return {
@@ -96,28 +141,60 @@ export function validateEntry(e) {
     feeling: e.feeling,
     photo: e.photo,
     updatedAt: e.updatedAt,
+    ...(nutrients === undefined ? {} : { nutrients }),
   };
 }
-export function makeBackup(entries, trainingDays) {
+export function validateBodyRecord(record) {
+  if (!record || !validDate(record.date) || record.date > localDay())
+    throw Error("请选择今天或过去的记录日期");
+  const { height, weight } = record;
+  if (
+    height !== null &&
+    (typeof height !== "number" ||
+      !Number.isFinite(height) ||
+      height < 30 ||
+      height > 260)
+  )
+    throw Error("身高请填写30至260厘米，或留空");
+  if (
+    weight !== null &&
+    (typeof weight !== "number" ||
+      !Number.isFinite(weight) ||
+      weight < 1 ||
+      weight > 500)
+  )
+    throw Error("体重请填写1至500公斤，或留空");
+  if (height === null && weight === null) throw Error("请至少填写身高或体重");
+  if (
+    typeof record.updatedAt !== "string" ||
+    Number.isNaN(Date.parse(record.updatedAt))
+  )
+    throw Error("记录更新时间无效");
+  return { date: record.date, height, weight, updatedAt: record.updatedAt };
+}
+export function makeBackup(entries, trainingDays, bodyRecords = []) {
   return {
     format: "meal-journal",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     entries,
     trainingDays,
+    bodyRecords,
   };
 }
 export function splitBackups(
   entries,
   trainingDays,
   maxBytes = 100 * 1024 * 1024,
+  bodyRecords = [],
 ) {
   const encoder = new TextEncoder(),
-    empty = makeBackup([], trainingDays),
+    empty = makeBackup([], trainingDays, bodyRecords),
     base = encoder.encode(JSON.stringify(empty)).length,
     parts = [];
   let group = [],
     size = base;
+  if (base > maxBytes) throw Error("身高体重记录超过单份备份大小限制");
   for (const entry of entries) {
     const bytes = encoder.encode(JSON.stringify(entry)).length;
     if (base + bytes > maxBytes) throw Error("单条记录超过备份大小限制");
@@ -136,7 +213,7 @@ export function validateBackup(data) {
   if (
     !data ||
     data.format !== "meal-journal" ||
-    data.version !== 1 ||
+    ![1, 2].includes(data.version) ||
     !Array.isArray(data.entries) ||
     data.entries.length > 5000 ||
     !Array.isArray(data.trainingDays) ||
@@ -148,5 +225,18 @@ export function validateBackup(data) {
     throw Error("备份含重复记录编号");
   if (data.trainingDays.some((day) => !validDate(day)))
     throw Error("备份中的训练日无效");
-  return { entries, trainingDays: [...new Set(data.trainingDays)] };
+  if (
+    data.version === 2 &&
+    (!Array.isArray(data.bodyRecords) || data.bodyRecords.length > 37000)
+  )
+    throw Error("身高体重备份格式无效");
+  const bodyRecords =
+    data.version === 2 ? data.bodyRecords.map(validateBodyRecord) : [];
+  if (new Set(bodyRecords.map((row) => row.date)).size !== bodyRecords.length)
+    throw Error("备份中有重复的身高体重日期");
+  return {
+    entries,
+    trainingDays: [...new Set(data.trainingDays)],
+    bodyRecords,
+  };
 }

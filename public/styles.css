@@ -1529,3 +1529,271 @@ input[type="file"][hidden],
     outline: 2px solid Highlight;
   }
 }
+
+/* Dated meal journal: text above the meal photo, using the existing brand tokens. */
+.meal-card.journal-card {
+  display: block;
+  grid-column: auto;
+  min-width: 0;
+}
+.journal-card .meal-body {
+  padding: 20px;
+}
+.card-date {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.journal-card .meal-title {
+  margin-bottom: 16px;
+}
+.journal-card .meal-title h3 {
+  font-size: 22px;
+}
+.nutrient-list {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0 17px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.nutrient-list > div {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.nutrient-list dt {
+  font-weight: 650;
+  color: var(--primary);
+}
+.nutrient-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.reference-label {
+  font-size: 11px;
+  color: var(--muted);
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+}
+.journal-card .meal-art {
+  height: 145px;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.journal-card .meal-art svg {
+  height: 130px;
+}
+.journal-card .meal-photo {
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 340px;
+  aspect-ratio: 1.42 !important;
+  object-fit: cover;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.journal-entry + .journal-entry {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 8px;
+}
+.journal-entry .entry-row {
+  margin-bottom: 0;
+  font-size: 13px;
+  min-height: 44px;
+}
+.journal-card .meal-add {
+  margin-top: 10px;
+}
+.body-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  margin-bottom: 22px;
+}
+.body-panel h2 {
+  font-size: 18px;
+  margin-top: 4px;
+}
+.body-panel .eyebrow {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.body-values {
+  display: flex;
+  gap: 32px;
+  flex: 1;
+  justify-content: center;
+}
+.body-values > div {
+  min-width: 70px;
+  display: grid;
+  gap: 2px;
+}
+.body-values small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.body-values strong {
+  font-family: var(--display);
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+.body-values strong span {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.body-history {
+  grid-column: 1/-1;
+}
+.body-history-list {
+  margin: 8px 0 16px;
+}
+.body-history-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  min-height: 55px;
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 14px;
+  padding: 12px 0;
+}
+.body-history-row span {
+  flex: 1;
+  color: var(--muted);
+}
+.body-history-row strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.template-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.template-heading h3 {
+  font-size: 17px;
+}
+.template-heading .button {
+  font-size: 12px;
+  min-height: 44px;
+  padding: 9px 12px;
+}
+.nutrient-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+.meal-fields {
+  border: 1px solid var(--border);
+  background: var(--background);
+  padding: 17px 15px 0;
+  border-radius: 16px;
+  margin-bottom: 18px;
+}
+.detail-entry .nutrient-list {
+  font-size: 12px;
+  gap: 4px;
+  margin: 8px 0;
+}
+@media (max-width: 1250px) {
+  .meal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .journal-card .meal-title h3 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 1100px) {
+  .meal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .body-values {
+    justify-content: flex-start;
+    flex: initial;
+  }
+  .body-panel {
+    gap: 15px;
+  }
+}
+@media (max-width: 850px) {
+  .meal-grid {
+    grid-template-columns: 1fr;
+  }
+  .journal-card .meal-art {
+    height: 150px;
+  }
+  .body-panel {
+    padding: 18px;
+  }
+  .body-panel > .button {
+    width: 100%;
+  }
+  .body-values {
+    margin-left: auto;
+    gap: 20px;
+  }
+  .body-history-row {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .body-history-row span {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 680px) {
+  .meal-grid {
+    grid-template-columns: 1fr;
+  }
+  .journal-card .meal-body {
+    padding: 21px;
+  }
+  .journal-card .meal-title h3 {
+    font-size: 23px;
+  }
+  .nutrient-list {
+    font-size: 15px;
+    gap: 11px;
+  }
+  .journal-card .meal-art {
+    height: 145px;
+  }
+  .body-panel > div:first-child {
+    flex-basis: 100%;
+  }
+  .body-values {
+    margin: 0;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .body-values strong {
+    font-size: 25px;
+  }
+  .nutrient-fields {
+    grid-template-columns: 1fr;
+  }
+  .template-heading {
+    gap: 8px;
+  }
+  .body-history-row strong {
+    font-size: 13px;
+  }
+}

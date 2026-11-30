@@ -10,6 +10,8 @@ import {
   validateEntry,
   habitStats,
   splitBackups,
+  validateBodyRecord,
+  MEAL_TEMPLATES,
 } from "../public/domain.js";
 const photo = "data:image/jpeg;base64,/9j/2Q==";
 const entry = {
@@ -27,6 +29,70 @@ test("date-only arithmetic handles year boundaries and leap days", () => {
   assert.equal(shiftDay("2024-02-28", 1), "2024-02-29");
   assert.equal(validDate("2026-02-30"), false);
   assert.equal(weekDays("2026-11-09")[0], "2026-11-09");
+});
+test("structured meal text survives saving and backup without requiring a photo", () => {
+  const structured = {
+    ...entry,
+    note: "",
+    photo: "",
+    nutrients: { ...MEAL_TEMPLATES.breakfast },
+  };
+  assert.deepEqual(validateEntry(structured).nutrients, structured.nutrients);
+  assert.deepEqual(
+    validateBackup(makeBackup([structured], [])).entries[0],
+    structured,
+  );
+  assert.throws(() =>
+    validateEntry({ ...structured, nutrients: { carbs: "a".repeat(201) } }),
+  );
+  assert.throws(() =>
+    validateEntry({ ...structured, nutrients: { protein: 123 } }),
+  );
+});
+test("old v1 backups still restore while v2 includes dated height and weight", () => {
+  assert.deepEqual(
+    validateBackup({
+      format: "meal-journal",
+      version: 1,
+      entries: [entry],
+      trainingDays: [],
+    }).bodyRecords,
+    [],
+  );
+  const body = {
+    date: "2026-11-09",
+    height: 168.5,
+    weight: 61.2,
+    updatedAt: entry.updatedAt,
+  };
+  const parts = splitBackups([entry], [], 2000, [body]);
+  assert.equal(parts[0].version, 2);
+  assert.deepEqual(validateBackup(parts[0]).bodyRecords, [body]);
+  assert.throws(() =>
+    validateBackup({ ...parts[0], bodyRecords: [body, body] }),
+  );
+});
+test("measurements accept either field but reject empty, future, and invalid values", () => {
+  const body = {
+    date: "2026-11-09",
+    height: null,
+    weight: 61.2,
+    updatedAt: entry.updatedAt,
+  };
+  assert.equal(validateBodyRecord(body).weight, 61.2);
+  assert.equal(
+    validateBodyRecord({ ...body, height: 168, weight: null }).height,
+    168,
+  );
+  for (const invalid of [
+    { height: null, weight: null },
+    { height: 0 },
+    { weight: -1 },
+    { weight: "61" },
+    { weight: Infinity },
+    { date: "2099-01-01" },
+  ])
+    assert.throws(() => validateBodyRecord({ ...body, ...invalid }));
 });
 test("daily progress counts distinct main meals, not snacks or repeated photos", () => {
   const items = [
