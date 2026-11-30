@@ -172,14 +172,29 @@ export function validateBodyRecord(record) {
     throw Error("记录更新时间无效");
   return { date: record.date, height, weight, updatedAt: record.updatedAt };
 }
-export function makeBackup(entries, trainingDays, bodyRecords = []) {
+export function validateBodyProfile(profile) {
+  if (!profile || profile.height == null || profile.weight == null)
+    throw Error("请填写身高和体重，确认后只需保存一次");
+  const { height, weight, updatedAt } = validateBodyRecord({
+    ...profile,
+    date: localDay(),
+  });
+  return { height, weight, updatedAt };
+}
+export function makeBackup(
+  entries,
+  trainingDays,
+  bodyRecords = [],
+  bodyProfile = null,
+) {
   return {
     format: "meal-journal",
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     entries,
     trainingDays,
     bodyRecords,
+    bodyProfile,
   };
 }
 export function splitBackups(
@@ -187,9 +202,10 @@ export function splitBackups(
   trainingDays,
   maxBytes = 100 * 1024 * 1024,
   bodyRecords = [],
+  bodyProfile = null,
 ) {
   const encoder = new TextEncoder(),
-    empty = makeBackup([], trainingDays, bodyRecords),
+    empty = makeBackup([], trainingDays, bodyRecords, bodyProfile),
     base = encoder.encode(JSON.stringify(empty)).length,
     parts = [];
   let group = [],
@@ -213,7 +229,7 @@ export function validateBackup(data) {
   if (
     !data ||
     data.format !== "meal-journal" ||
-    ![1, 2].includes(data.version) ||
+    ![1, 2, 3].includes(data.version) ||
     !Array.isArray(data.entries) ||
     data.entries.length > 5000 ||
     !Array.isArray(data.trainingDays) ||
@@ -226,17 +242,24 @@ export function validateBackup(data) {
   if (data.trainingDays.some((day) => !validDate(day)))
     throw Error("备份中的训练日无效");
   if (
-    data.version === 2 &&
+    data.version >= 2 &&
     (!Array.isArray(data.bodyRecords) || data.bodyRecords.length > 37000)
   )
     throw Error("身高体重备份格式无效");
   const bodyRecords =
-    data.version === 2 ? data.bodyRecords.map(validateBodyRecord) : [];
+    data.version >= 2 ? data.bodyRecords.map(validateBodyRecord) : [];
   if (new Set(bodyRecords.map((row) => row.date)).size !== bodyRecords.length)
     throw Error("备份中有重复的身高体重日期");
+  const bodyProfile =
+    data.version === 3
+      ? data.bodyProfile === null
+        ? null
+        : validateBodyProfile(data.bodyProfile)
+      : null;
   return {
     entries,
     trainingDays: [...new Set(data.trainingDays)],
     bodyRecords,
+    bodyProfile,
   };
 }

@@ -1797,3 +1797,152 @@ input[type="file"][hidden],
     font-size: 13px;
   }
 }
+
+/* The daily record is edited in place; dialogs remain for photos and advanced actions. */
+.body-panel {
+  display: block;
+}
+.body-inline-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.body-inline-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.inline-body .field {
+  margin-bottom: 8px;
+}
+.inline-body input {
+  font-family: var(--display);
+  font-size: 23px;
+  font-weight: 600;
+  min-height: 54px;
+}
+.body-saved-summary {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.inline-nutrients {
+  display: grid;
+  gap: 11px;
+  margin: 18px 0 6px;
+}
+.inline-nutrients .field {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  margin: 0;
+}
+.inline-nutrients .field > span {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.inline-nutrients input {
+  font-size: 15px;
+  min-width: 0;
+  background: var(--background);
+}
+.inline-actions {
+  flex-wrap: wrap;
+}
+.inline-status {
+  color: var(--muted);
+  font-size: 11px;
+}
+.inline-error {
+  color: var(--danger);
+  font-size: 12px;
+  min-height: 20px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  margin: 5px 0 8px;
+}
+.inline-template {
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--primary);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 10px 0;
+  margin-top: 8px;
+}
+.inline-meal .inline-actions .button {
+  font-size: 13px;
+  padding: 10px 12px;
+}
+@media (min-width: 1251px) {
+  .inline-nutrients .field {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}
+@media (max-width: 680px) {
+  .body-inline-fields {
+    gap: 12px;
+  }
+  .inline-body input {
+    font-size: 21px;
+  }
+  .body-inline-heading .eyebrow {
+    letter-spacing: 0;
+  }
+  .inline-nutrients .field {
+    grid-template-columns: 4.8em minmax(0, 1fr);
+    gap: 7px;
+  }
+  .inline-nutrients input {
+    font-size: 16px;
+  }
+  .inline-nutrients .field > span {
+    font-size: 14px;
+  }
+  .inline-body .inline-actions .button[type="submit"] {
+    flex: 1;
+  }
+  .journal-card .meal-body {
+    padding: 20px 16px;
+  }
+}
+@media (max-width: 350px) {
+  .inline-nutrients .field {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .body-inline-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.body-profile-values {
+  margin: 16px 0;
+}
+.body-profile-values dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.body-profile-values dd {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.body-profile-values small {
+  font-size: 14px;
+  font-weight: 400;
+}
+.body-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+}

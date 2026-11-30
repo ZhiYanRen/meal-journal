@@ -14,8 +14,8 @@ export async function verifyMealFeatures(browser, base) {
   const page = await context.newPage();
   try {
     await page.goto(base);
-    await expect(page.locator(".reference-preview")).toHaveCount(3);
-    await expect(page.locator(".body-panel")).toContainText("未记录");
+    await expect(page.locator(".inline-meal")).toHaveCount(3);
+    await expect(page.locator(".body-panel")).toContainText("只填一次");
     const today = await page.evaluate(() => {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -26,7 +26,7 @@ export async function verifyMealFeatures(browser, base) {
       ["晚餐", "黄米馒头90克"],
     ]) {
       await page
-        .getByRole("button", { name: "记录" + meal, exact: true })
+        .getByRole("button", { name: meal + "照片、备注及更多", exact: true })
         .click();
       await page
         .getByRole("button", { name: "套用" + meal + "参考文字", exact: true })
@@ -50,84 +50,74 @@ export async function verifyMealFeatures(browser, base) {
       await expect(page.locator("#editor")).not.toBeVisible();
     }
     await expect(page.locator(".journal-entry")).toHaveCount(3);
-    await expect(page.locator(".journal-card").first()).toContainText(
-      "三色燕麦50克",
-    );
-    await expect(page.locator(".journal-card").last()).toContainText(
-      "蟹柳75克",
-    );
+    await expect(
+      page
+        .locator(".journal-card")
+        .first()
+        .locator("[data-inline-field=carbs]"),
+    ).toHaveValue("三色燕麦50克");
+    await expect(
+      page
+        .locator(".journal-card")
+        .last()
+        .locator("[data-inline-field=protein]"),
+    ).toHaveValue("蟹柳75克");
     await page.reload();
-    await expect(page.locator(".journal-card").first()).toContainText(
-      "三色燕麦50克",
+    await expect(
+      page
+        .locator(".journal-card")
+        .first()
+        .locator("[data-inline-field=carbs]"),
+    ).toHaveValue("三色燕麦50克");
+    const body = page.locator(".inline-body");
+    await body
+      .getByRole("button", { name: "保存身高体重", exact: true })
+      .click();
+    await expect(body.locator(".inline-error")).toContainText(
+      "请填写身高和体重",
     );
-    await page
-      .getByRole("button", { name: "记录身高体重", exact: true })
+    await body.getByLabel("身高（厘米）：", { exact: true }).fill("168.5");
+    await body.getByLabel("体重（公斤）：", { exact: true }).fill("-1");
+    await body
+      .getByRole("button", { name: "保存身高体重", exact: true })
       .click();
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(page.locator("#form-error")).toContainText("至少填写");
-    await page.locator("#body-height").fill("168.5");
-    await page.locator("#body-weight").fill("61.2");
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(page.locator(".body-panel")).toContainText("168.5");
-    await expect(page.locator(".body-panel")).toContainText("61.2");
-    await page
-      .getByRole("button", { name: "编辑身高体重", exact: true })
+    await expect(body.locator(".inline-error")).toContainText("体重");
+    await body.getByLabel("体重（公斤）：", { exact: true }).fill("61.2");
+    await body
+      .getByRole("button", { name: "保存身高体重", exact: true })
       .click();
-    await page.locator("#body-weight").fill("-1");
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(page.locator("#body-weight")).toBeFocused();
-    await page.locator("#body-weight").fill("61");
+    await page
+      .locator("#confirmation")
+      .getByRole("button", { name: "取消", exact: true })
+      .click();
+    await expect(
+      body.getByLabel("体重（公斤）：", { exact: true }),
+    ).toHaveValue("61.2");
     await page.evaluate(() => {
-      window.bodyOriginalPut = IDBObjectStore.prototype.put;
-      IDBObjectStore.prototype.put = function (...args) {
-        if (this.name === "body")
+      window.originalProfileAdd = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function (...args) {
+        if (this.name === "profile")
           throw new DOMException("测试存储空间不足", "QuotaExceededError");
-        return window.bodyOriginalPut.apply(this, args);
+        return window.originalProfileAdd.apply(this, args);
       };
     });
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(page.locator("#form-error")).toContainText("未能保存");
-    await expect(page.locator("#body-weight")).toHaveValue("61");
+    await body
+      .getByRole("button", { name: "保存身高体重", exact: true })
+      .click();
+    await page.getByRole("button", { name: "保存并锁定", exact: true }).click();
+    await expect(body.locator(".inline-error")).toContainText("未能保存");
+    await expect(
+      body.getByLabel("体重（公斤）：", { exact: true }),
+    ).toHaveValue("61.2");
     await page.evaluate(() => {
-      IDBObjectStore.prototype.put = window.bodyOriginalPut;
+      IDBObjectStore.prototype.add = window.originalProfileAdd;
     });
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await page
-      .getByRole("button", { name: "编辑身高体重", exact: true })
+    await body
+      .getByRole("button", { name: "保存身高体重", exact: true })
       .click();
-    const other = await context.newPage();
-    await other.goto(base);
-    await other
-      .getByRole("button", { name: "编辑身高体重", exact: true })
-      .click();
-    await other.locator("#body-weight").fill("60.9");
-    await other.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(other.locator("#editor")).not.toBeVisible();
-    await page.locator("#body-weight").fill("60.8");
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(page.locator("#form-error")).toContainText("其他标签页");
-    await expect(page.locator("#body-weight")).toHaveValue("60.8");
-    await page.getByRole("button", { name: "关闭记录窗口" }).click();
-    await page.getByRole("button", { name: "放弃修改", exact: true }).click();
-    await other.close();
-    const yesterday = await page.evaluate(() => {
-      const d = new Date();
-      d.setDate(d.getDate() - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    });
-    if (!(await page.locator(`[data-date="${yesterday}"]`).count()))
-      await page.getByRole("button", { name: "上一周", exact: true }).click();
-    await page.locator(`[data-date="${yesterday}"]`).click();
-    await expect(page.locator(".body-panel")).toContainText("未记录");
-    await page
-      .getByRole("button", { name: "记录身高体重", exact: true })
-      .click();
-    await expect(page.locator("#body-height")).toHaveValue("");
-    await page.locator("#body-height").fill("168");
-    await page.locator("#body-weight").fill("62");
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await page.getByRole("button", { name: "回到今天", exact: true }).click();
-    await expect(page.locator(".body-panel")).toContainText("60.9");
+    await page.getByRole("button", { name: "保存并锁定", exact: true }).click();
+    await expect(page.locator(".body-panel")).toContainText("61.2");
+    await expect(page.locator(".body-panel input")).toHaveCount(0);
     for (const [name, width, height] of [
       ["ipad-landscape", 1180, 820],
       ["ipad-portrait", 820, 1180],
@@ -148,18 +138,6 @@ export async function verifyMealFeatures(browser, base) {
         fullPage: true,
         animations: "disabled",
       });
-      await page
-        .getByRole("button", { name: "编辑身高体重", exact: true })
-        .click();
-      await page.locator("#body-weight").focus();
-      await page
-        .getByRole("button", { name: "保存记录", exact: true })
-        .scrollIntoViewIfNeeded();
-      await expect(
-        page.getByRole("button", { name: "保存记录", exact: true }),
-      ).toBeInViewport();
-      await page.keyboard.press("Escape");
-      await expect(page.locator("#editor")).not.toBeVisible();
       await page.locator(".journal-card").first().locator(".entry-row").click();
       await expect(page.locator("#nutrient-carbs")).toHaveValue("三色燕麦50克");
       await page
@@ -171,7 +149,7 @@ export async function verifyMealFeatures(browser, base) {
       await page.keyboard.press("Escape");
     }
     await page.getByRole("link", { name: "我的手帐", exact: true }).click();
-    await expect(page.locator(".body-history-row")).toHaveCount(2);
+    await expect(page.locator(".body-history-row")).toHaveCount(0);
     const pending = page.waitForEvent("download");
     await page.getByRole("button", { name: "导出备份", exact: true }).click();
     const download = await pending;
@@ -179,9 +157,10 @@ export async function verifyMealFeatures(browser, base) {
     const backup = JSON.parse(
       await readFile("work/structured.backup.json", "utf8"),
     );
-    assert.equal(backup.version, 2);
+    assert.equal(backup.version, 3);
     assert.equal(backup.entries.length, 3);
-    assert.equal(backup.bodyRecords.length, 2);
+    assert.equal(backup.bodyRecords.length, 0);
+    assert.equal(backup.bodyProfile.weight, 61.2);
     assert.equal(
       backup.entries.find((e) => e.meal === "breakfast").nutrients.carbs,
       "三色燕麦50克",
@@ -190,36 +169,29 @@ export async function verifyMealFeatures(browser, base) {
       restored = await restore.newPage();
     await restored.goto(base);
     await restored.getByRole("link", { name: "我的手帐", exact: true }).click();
-    await restored
-      .locator("#backup-file")
-      .setInputFiles({
-        name: "v2.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify(backup)),
-      });
+    await restored.locator("#backup-file").setInputFiles({
+      name: "v2.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
     await restored
       .getByRole("button", { name: "合并导入", exact: true })
       .click();
     await expect(restored.locator("#backup-status")).toContainText(
       "已导入 3 条",
     );
-    await expect(restored.locator(".body-history-row")).toHaveCount(2);
+    await expect(restored.locator(".body-history-row")).toHaveCount(0);
     await restored.getByRole("link", { name: "今日打卡", exact: true }).click();
-    await expect(restored.locator(".body-panel")).toContainText("60.9");
-    await expect(restored.locator(".journal-card").first()).toContainText(
-      "三色燕麦50克",
-    );
+    await expect(restored.locator(".body-panel")).toContainText("61.2");
+    await expect(
+      restored
+        .locator(".journal-card")
+        .first()
+        .locator("[data-inline-field=carbs]"),
+    ).toHaveValue("三色燕麦50克");
     await restored.getByRole("link", { name: "日历回看", exact: true }).click();
     await expect(restored.locator(".nutrient-list")).toHaveCount(3);
-    await expect(restored.locator(".body-panel")).toContainText("60.9");
-    await restored
-      .getByRole("button", { name: "编辑身高体重", exact: true })
-      .click();
-    await restored
-      .getByRole("button", { name: "删除这次身高体重", exact: true })
-      .click();
-    await restored.getByRole("button", { name: "删除", exact: true }).click();
-    await expect(restored.locator(".body-panel")).toContainText("未记录");
+    await expect(restored.locator(".body-panel")).toHaveCount(0);
     await expect(restored.locator(".detail-entry")).toHaveCount(3);
     await restore.close();
     await page.getByRole("link", { name: "今日打卡", exact: true }).click();
@@ -227,12 +199,8 @@ export async function verifyMealFeatures(browser, base) {
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await context.setOffline(true);
     await page.reload();
-    await page
-      .getByRole("button", { name: "编辑身高体重", exact: true })
-      .click();
-    await page.locator("#body-weight").fill("60.7");
-    await page.getByRole("button", { name: "保存记录", exact: true }).click();
-    await expect(page.locator(".body-panel")).toContainText("60.7");
+    await expect(page.locator(".body-panel")).toContainText("61.2");
+    await expect(page.locator(".body-panel input")).toHaveCount(0);
     await context.setOffline(false);
     assert.deepEqual(errors, []);
     // Seed the actual old IndexedDB schema, then verify the new app migrates it in place.
@@ -242,15 +210,22 @@ export async function verifyMealFeatures(browser, base) {
     await oldPage.evaluate(
       ({ today }) =>
         new Promise((resolve, reject) => {
-          const req = indexedDB.open("meal-journal", 1);
+          const req = indexedDB.open("meal-journal", 2);
           req.onupgradeneeded = () => {
             req.result.createObjectStore("entries", { keyPath: "id" });
             req.result.createObjectStore("training", { keyPath: "date" });
+            req.result.createObjectStore("body", { keyPath: "date" });
           };
           req.onerror = () => reject(req.error);
           req.onsuccess = () => {
             const db = req.result,
-              tx = db.transaction("entries", "readwrite");
+              tx = db.transaction(["entries", "body"], "readwrite");
+            tx.objectStore("body").put({
+              date: today,
+              height: 169,
+              weight: 63,
+              updatedAt: new Date().toISOString(),
+            });
             tx.objectStore("entries").put({
               id: "legacy-meal",
               date: today,
@@ -277,14 +252,36 @@ export async function verifyMealFeatures(browser, base) {
         exact: true,
       }),
     ).toBeVisible();
-    await oldPage
-      .getByRole("button", { name: "记录身高体重", exact: true })
-      .click();
-    await oldPage.locator("#body-weight").fill("65");
-    await oldPage
-      .getByRole("button", { name: "保存记录", exact: true })
-      .click();
-    await expect(oldPage.locator(".body-panel")).toContainText("65");
+    await expect(oldPage.locator(".inline-body")).toBeVisible();
+    await oldPage.getByRole("link", { name: "我的手帐", exact: true }).click();
+    await expect(oldPage.locator(".body-history-row")).toContainText("63");
+    await oldPage.getByRole("link", { name: "今日打卡", exact: true }).click();
+    await oldPage.evaluate(async () => {
+      const store = await import("./store.js");
+      const domain = await import("./domain.js");
+      const before = await store.readAll();
+      if (before.bodyRecords.length !== 1 || before.bodyProfile !== null)
+        throw Error("legacy records lost");
+      const stamp = new Date().toISOString();
+      await store.saveBodyProfile({
+        height: 170,
+        weight: 65,
+        updatedAt: stamp,
+      });
+      await store.importBackup(
+        domain.validateBackup({
+          format: "meal-journal",
+          version: 3,
+          entries: [],
+          trainingDays: [],
+          bodyRecords: before.bodyRecords,
+          bodyProfile: { height: 180, weight: 80, updatedAt: stamp },
+        }),
+      );
+      const after = await store.readAll();
+      if (after.bodyProfile.weight !== 65 || after.bodyRecords.length !== 1)
+        throw Error("import overwrote profile or lost history");
+    });
     await expect(
       oldPage.getByRole("button", {
         name: "编辑早餐：升级前的早餐",
@@ -293,7 +290,7 @@ export async function verifyMealFeatures(browser, base) {
     ).toBeVisible();
     await legacy.close();
     console.log(
-      "Feature checks passed: editable reference templates, structured-only meals, dated measurements, quota retry, conflicts, v2 restore, v1 database migration, 6 viewports, offline.",
+      "Feature checks passed: editable reference templates, structured-only meals, one-time immutable profile, quota retry, v3 restore, v2 database migration with legacy history, 6 viewports, offline.",
     );
   } finally {
     await context.close();

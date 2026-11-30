@@ -4,6 +4,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { verifyMealFeatures } from "./features-browser.mjs";
+import { verifyInlineEditing } from "./inline-browser.mjs";
 let base = process.env.TEST_URL;
 const server = base
   ? null
@@ -47,7 +48,9 @@ try {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   });
-  await page.getByRole("button", { name: "记录早餐", exact: true }).click();
+  await page
+    .getByRole("button", { name: "早餐照片、备注及更多", exact: true })
+    .click();
   await page.getByRole("button", { name: "保存记录", exact: true }).click();
   await expect(page.locator("#form-error")).toContainText("写下");
   await page.locator("#entry-note").fill("番茄鸡蛋面与水果");
@@ -71,7 +74,9 @@ try {
   await expect(
     page.getByRole("button", { name: "编辑早餐：燕麦、牛奶与水果" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "记录午餐", exact: true }).click();
+  await page
+    .getByRole("button", { name: "午餐照片、备注及更多", exact: true })
+    .click();
   await page.locator("#entry-note").fill("午餐照片测试");
   await page.locator("#album-file").setInputFiles({
     name: "broken.png",
@@ -123,7 +128,9 @@ try {
     window.completeDecode();
   });
   await expect(page.locator("#editor")).not.toBeVisible();
-  await page.getByRole("button", { name: "记录晚餐", exact: true }).click();
+  await page
+    .getByRole("button", { name: "晚餐照片、备注及更多", exact: true })
+    .click();
   await page.locator("#entry-note").fill("蔬菜与米饭");
   await page.getByRole("button", { name: "保存记录", exact: true }).click();
   await expect(
@@ -205,7 +212,7 @@ try {
     await page.setViewportSize({ width, height });
     await page.getByRole("link", { name: "今日打卡" }).click();
     await expect(
-      page.getByRole("button", { name: "记录午餐", exact: true }),
+      page.getByRole("button", { name: "午餐照片、备注及更多", exact: true }),
     ).toBeVisible();
     assert.ok(
       await page.evaluate(
@@ -218,7 +225,9 @@ try {
       fullPage: true,
       animations: "disabled",
     });
-    await page.getByRole("button", { name: "记录午餐", exact: true }).click();
+    await page
+      .getByRole("button", { name: "午餐照片、备注及更多", exact: true })
+      .click();
     await page.locator("#entry-note").fill("测试窄屏表单");
     await page
       .getByRole("button", { name: "保存记录", exact: true })
@@ -245,7 +254,9 @@ try {
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("link", { name: "今日打卡" }).click();
-  await page.getByRole("button", { name: "记录午餐", exact: true }).click();
+  await page
+    .getByRole("button", { name: "午餐照片、备注及更多", exact: true })
+    .click();
   await page.keyboard.press("Escape");
   await expect(page.locator("#editor")).not.toBeVisible();
   await page.evaluate(async () => {
@@ -257,7 +268,9 @@ try {
   await expect(
     page.getByRole("heading", { name: "今日三餐", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "记录午餐", exact: true }).click();
+  await page
+    .getByRole("button", { name: "午餐照片、备注及更多", exact: true })
+    .click();
   await page.locator("#entry-note").fill("离线也可以记录");
   await page.getByRole("button", { name: "保存记录", exact: true }).click();
   await expect(
@@ -318,6 +331,7 @@ try {
     deniedPage.getByRole("heading", { name: "今日三餐", exact: true }),
   ).toBeVisible();
   await denied.close();
+  await verifyInlineEditing(browser, base);
   await verifyMealFeatures(browser, base);
   assert.deepEqual(errors, []);
   console.log(

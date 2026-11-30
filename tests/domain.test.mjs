@@ -10,6 +10,7 @@ import {
   validateEntry,
   habitStats,
   splitBackups,
+  validateBodyProfile,
   validateBodyRecord,
   MEAL_TEMPLATES,
 } from "../public/domain.js";
@@ -66,7 +67,7 @@ test("old v1 backups still restore while v2 includes dated height and weight", (
     updatedAt: entry.updatedAt,
   };
   const parts = splitBackups([entry], [], 2000, [body]);
-  assert.equal(parts[0].version, 2);
+  assert.equal(parts[0].version, 3);
   assert.deepEqual(validateBackup(parts[0]).bodyRecords, [body]);
   assert.throws(() =>
     validateBackup({ ...parts[0], bodyRecords: [body, body] }),
@@ -169,4 +170,17 @@ test("backup splitting respects UTF-8 byte size and keeps training metadata in e
     assert.deepEqual(validateBackup(part).trainingDays, ["2026-11-09"]);
   }
   assert.equal(parts.flatMap((p) => p.entries).length, 8);
+});
+
+test("one-time profile is complete and survives backups", () => {
+  const profile = {
+    height: 170,
+    weight: 65.5,
+    updatedAt: new Date().toISOString(),
+  };
+  assert.deepEqual(validateBodyProfile(profile), profile);
+  assert.throws(() => validateBodyProfile({ ...profile, height: null }));
+  const backup = splitBackups([], [], 2000, [], profile)[0];
+  assert.deepEqual(validateBackup(backup).bodyProfile, profile);
+  assert.equal(validateBackup({ ...backup, version: 2 }).bodyProfile, null);
 });

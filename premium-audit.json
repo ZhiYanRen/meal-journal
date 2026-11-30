@@ -3,7 +3,7 @@
     {
       "category": "violation",
       "file": "public/app.js",
-      "line": 300,
+      "line": 585,
       "message": "Enabled literal button has no detectable action or submit behavior.",
       "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
       "ruleId": "affordance.actionless-button",
@@ -12,7 +12,7 @@
     {
       "category": "violation",
       "file": "public/app.js",
-      "line": 309,
+      "line": 594,
       "message": "Enabled literal button has no detectable action or submit behavior.",
       "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
       "ruleId": "affordance.actionless-button",
@@ -21,7 +21,7 @@
     {
       "category": "violation",
       "file": "public/app.js",
-      "line": 322,
+      "line": 607,
       "message": "Enabled literal button has no detectable action or submit behavior.",
       "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
       "ruleId": "affordance.actionless-button",
@@ -30,7 +30,7 @@
     {
       "category": "violation",
       "file": "public/app.js",
-      "line": 470,
+      "line": 789,
       "message": "Enabled literal button has no detectable action or submit behavior.",
       "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
       "ruleId": "affordance.actionless-button",
@@ -39,7 +39,7 @@
     {
       "category": "violation",
       "file": "public/app.js",
-      "line": 554,
+      "line": 798,
       "message": "Enabled literal button has no detectable action or submit behavior.",
       "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
       "ruleId": "affordance.actionless-button",
@@ -48,16 +48,7 @@
     {
       "category": "violation",
       "file": "public/app.js",
-      "line": 563,
-      "message": "Enabled literal button has no detectable action or submit behavior.",
-      "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
-      "ruleId": "affordance.actionless-button",
-      "severity": "error"
-    },
-    {
-      "category": "violation",
-      "file": "public/app.js",
-      "line": 567,
+      "line": 802,
       "message": "Enabled literal button has no detectable action or submit behavior.",
       "remediation": "Connect the button to a real action, make it a submit button, or disable/remove it.",
       "ruleId": "affordance.actionless-button",
@@ -68,10 +59,10 @@
   "projectRoot": "/Users/yanren/Documents/github/meal-journal",
   "schemaVersion": 1,
   "summary": {
-    "errors": 7,
-    "total": 7,
+    "errors": 6,
+    "total": 6,
     "unresolved": 0,
-    "violations": 7,
+    "violations": 6,
     "warnings": 0
   }
 }

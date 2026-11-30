@@ -115,9 +115,9 @@
 - UI 必用 ui-ux-pro-max + Frontend Design + Premium，代码任务使用 Ponytail full；DESIGN.md 与 UX-CONTRACT.md 是设计与交互权威，不建立重复文档。
 - 新建先用 app-island/scripts/register-project.mjs 登记 pending/url=null，发布线上核验后改为 published/实际地址，复制 logo；应用岛 main 提交推送并验证部署。重命名、图标或网址变更同样同步。
 
-## 10. 饮食分项与身高体重（1.1）
+## 10. 饮食分项与一次性身高体重（1.2）
 
-- `domain.js`定义四项参考文字与字段校验；`app.js`共享nutrientList/mealCard、openEditor/openBodyEditor及原生dialog交互。
-- IndexedDB版本2无损新增body仓库（date主键），保留entries/training；备份版本2须包含bodyRecords，并继续导入版本1。不允许升级时清空、重建或上传个人日记。
-- 图片只作用户需求参考，不提交截图或截图中的账号信息。参考文字不自动生成每日打卡。身高cm、体重kg按日期记录，字段为空即未记录；不新增未经要求的BMI或健康评估。
-- 新流程测试在tests/features-browser.mjs，由npm run test:browser一同调用；须覆盖分项保存、身高体重CRUD/冲突/失败恢复、旧数据库无损升级、新旧备份兼容和多端离线。
+- domain.js定义四项参考文字、字段及备份校验；app.js卡片直接输入，照片/备注使用openEditor弹窗。
+- IndexedDB版本3新增profile仓库(id=body)，全局身高体重首次保存后只读，不按天新增或修改。旧body记录不清空，保留备份及旧版历史展示。
+- 备份3含bodyProfile与bodyRecords，接受版本1、2；同编号/日期/已有profile保留本机版本。图片只作参考，不提交截图或账号资料，不自动生成真实打卡。
+- tests/inline-browser.mjs与features-browser.mjs覆盖卡片编辑、一次填写锁定、失败恢复、多标签冲突、备份恢复、旧数据库升级、多端与离线。
